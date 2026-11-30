@@ -63,10 +63,18 @@ test('a low battery asks for a charge; an empty one stops load and unload until 
   expect((await refused.json()).detail).toContain('battery is empty')
   expect((await api.cell(code)).pallet).toBeNull()
 
-  // The technician sees why in the Load dialog too, follows the link to the
-  // Shuttle page and charges there.
+  // The auditor's open map shows the "battery drained" popup without a reload.
+  const auditorPopup = auditorPage.getByRole('dialog', { name: 'Shuttle battery drained' })
+  await expect(auditorPopup).toContainText('A technician or admin needs to charge it', { timeout: 5_000 })
+
+  // The technician gets the popup on opening the map. After closing it the
+  // Load dialog explains the refusal too, and the alert stays on the page.
   const technicianPage = await (await browser.newContext()).newPage()
   await signInAs(technicianPage, 'technician')
+  const popup = technicianPage.getByRole('dialog', { name: 'Shuttle battery drained' })
+  await expect(popup).toContainText('Loading and unloading are stopped until it is charged')
+  await popup.getByRole('button', { name: 'Close' }).click()
+  await expect(popup).toHaveCount(0)
   const alert = technicianPage.getByTestId('low-battery-alert')
   await expect(alert).toContainText('Shuttle battery is empty')
 
@@ -76,13 +84,22 @@ test('a low battery asks for a charge; an empty one stops load and unload until 
   await expect(technicianPage.getByTestId('load-error')).toContainText('Charge the shuttle before loading or unloading')
   await technicianPage.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
+  // "Go to shuttle" in the popup takes the user to the Shuttle page...
+  await technicianPage.reload()
+  await popup.getByRole('button', { name: 'Go to shuttle' }).click()
+  await expect(technicianPage).toHaveURL(/\/shuttle$/)
+  // ...and so does the link in the alert on the map.
+  await technicianPage.getByRole('tab', { name: 'Map' }).click()
+  await popup.getByRole('button', { name: 'Close' }).click()
   await alert.getByRole('link', { name: 'View shuttle' }).click()
   await expect(technicianPage).toHaveURL(/\/shuttle$/)
   await expect(technicianPage.getByTestId('shuttle-battery')).toHaveText('0%')
   await technicianPage.getByRole('button', { name: 'Charge to 100%' }).click()
   await expect(technicianPage.getByTestId('shuttle-battery')).toHaveText('100%')
   await expect(alert).toHaveCount(0)
-  await expect(auditorAlert).toHaveCount(0, { timeout: 5_000 })
+  // Once charged, the popup and the alert go away for everyone.
+  await expect(auditorPopup).toHaveCount(0, { timeout: 5_000 })
+  await expect(auditorAlert).toHaveCount(0)
 
   // Charged: logged, and loading works again.
   const [latest] = await (await api.call('auditor', 'GET', '/api/shuttle/activity/')).json()

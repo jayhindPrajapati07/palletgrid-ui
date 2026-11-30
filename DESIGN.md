@@ -251,7 +251,9 @@ says battery simulation is not required. I added a small model on top:
   operations can now fail because of a rule the brief did not ask for. A
   reviewer or an automated check that makes more than 20 trips must charge
   once. The sample shuttle therefore starts at 100%, and the error message
-  says exactly what to do.
+  says exactly what to do. On the map a popup announces the drained battery
+  with a "Go to shuttle" button; it can be closed and comes back only if the
+  battery is charged and drained again.
 - **Activity log** (`ShuttleActivity`): one row per load trip, unload trip or
   charge, with time, user, pallet, route, steps and battery before/after. All
   roles can read it on the Shuttle page (`GET /api/shuttle/activity/`, newest

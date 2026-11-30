@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client'
 import type { LocationCell, ShuttleActivity } from '../api/types'
 import { can, useAuth } from '../auth/AuthContext'
+import BatteryEmptyDialog from '../components/BatteryEmptyDialog'
 import LoadDialog from '../components/LoadDialog'
 import LowBatteryAlert from '../components/LowBatteryAlert'
 import ShuttleMarker from '../components/ShuttleMarker'
@@ -125,6 +126,7 @@ export default function MapPage() {
       </Stack>
 
       <LowBatteryAlert />
+      <BatteryEmptyDialog />
 
       {locationsQuery.isError && (
         <Alert severity="warning">Live updates are failing; the map may be out of date.</Alert>
