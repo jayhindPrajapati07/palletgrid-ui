@@ -71,7 +71,8 @@ moment, the database lets only one through and the other gets a `409`.
 ```
 src/api/        client.ts (fetch wrapper, ApiError), types.ts (API shapes)
 src/auth/       AuthContext: session state + the role rules the UI uses
-src/components/ Layout (header + navigation), WarehouseGrid + legend, LoadDialog
+src/components/ Layout (header + navigation), WarehouseGrid + legend, LoadDialog, ShuttleMarker
+src/route.ts    shortest shuttle route between A1 and a location (section 7)
 src/pages/      LoginPage, MapPage, ShuttlePage, DashboardPage, UsersPage
 tests/          Playwright suite + helpers
 ```
@@ -182,7 +183,45 @@ elapsed history.
 its end state; peaks inside a day are not visible. A daily snapshot table
 would not show them either, and would need a scheduled job.
 
-## 7. Other decisions and trade-offs
+## 7. Shuttle route animation
+
+The brief does not ask for movement animation; this is an addition, and it is
+display only.
+
+**What the user sees.** After their own load or unload succeeds, the cells of
+the shuttle's route are outlined, a marker travels along it (A1 → location for
+a load, location → A1 for an unload), and a line of text under the map lists
+the route and its number of steps. It clears by itself a few seconds later.
+Any cell whose content changes, including a change made in another session,
+flashes once.
+
+**Movement rule (my assumption).** The shuttle moves one cell at a time, up,
+down, left or right, and cannot cross an occupied location.
+
+**Shortest path.** `src/route.ts` runs a breadth-first search from A1 over the
+cells that are not occupied. BFS visits cells in order of distance, so the
+first time it reaches the target it has found a route with the fewest steps;
+the route is recovered by walking back through the "reached from" links. The
+target is never treated as blocked, because on unload it holds the pallet.
+
+**No free route.** A free location can be walled in by occupied ones. The API
+still accepts a load there, because the brief has no reachability rule and I
+did not want the server to enforce a rule I invented. The UI then shows the
+direct route (along row 1, then down the column) and states that it passes
+through occupied locations. The sample pallets are placed so that every free
+location starts out reachable.
+
+**Why it cannot disagree with the data.** The load or unload is saved before
+the animation starts and the cell changes state immediately; the marker is
+drawn on top. Interrupting it changes nothing. The route is computed from the
+map the page already has, so it needs no API call. The marker does not travel
+when the system asks for reduced motion; the route and the text still appear.
+
+*Trade-off:* the stored shuttle status stays "Idle" while the marker moves.
+Operations are instantaneous in this system and the brief rules out status
+simulation, so I did not fake a "Moving" status.
+
+## 8. Other decisions and trade-offs
 
 - **Seeding is idempotent.** Demo accounts are created or updated from the
   `EVAL_*` variables. Sample pallets are added only when there are no pallet
@@ -203,13 +242,15 @@ would not show them either, and would need a scheduled job.
   always allowed so local runs need no setup. With header tokens and no
   cookies, CORS is not what protects the API — authentication is.
 
-## 8. Deferred / not done
+## 9. Deferred / not done
 
 - Login rate limiting and account lock-out.
 - Audit trail of user-administration actions (who changed whose role).
 - Moving a pallet between locations or correcting a loaded pallet's details.
 - Search, filtering and pagination on the dashboard tables; CSV export.
 - Push updates (WebSocket/SSE) instead of polling.
+- Showing the route animation for other sessions' operations, and enforcing
+  reachability on the server.
 - Deleting test-created users; an admin can only deactivate accounts.
 - Code splitting of the UI bundle.
 - UI unit tests; coverage is end-to-end (Playwright) plus API tests.

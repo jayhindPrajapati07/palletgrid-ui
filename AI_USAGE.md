@@ -34,7 +34,7 @@ Checks that were actually run during development:
 - **End-to-end:** the UI and API were started the way the brief describes
   (`migrate --noinput`, `seed_demo`, `runserver … --noreload`, `npm start` with
   `HOST`/`PORT`, credentials from `EVAL_*`) and `npm test` was run. The final
-  code passed 24/24 on a fresh database and again on an immediate second run
+  code passed 29/29 on a fresh database and again on an immediate second run
   against the same database, with exit code 0 and a JSON report.
 - **Visual check:** screenshots of the map, Load dialog, dashboard and users
   page at phone and desktop widths were captured and inspected.
@@ -55,6 +55,14 @@ Checks that were actually run during development:
   to two letters and unnecessary scroll arrows on the navigation; both fixed.
 - **Build error.** An icon import that does not exist in the installed MUI
   version was caught by the TypeScript check and replaced.
+- **Route animation (added at my request after the first version).** I asked
+  for the shuttle's shortest path to be animated and chose the rule that it
+  goes around occupied locations. Two problems were found by looking at
+  screenshots taken mid-animation: the marker was invisible because it was
+  stretched over the whole grid (wrong grid placement), and with the original
+  sample data most routes reported "no free route" because a full row of
+  pallets walled off the lower half. The marker was fixed and the sample
+  pallets were re-placed so every free location is reachable.
 - **Load dialog race.** Added a message when the chosen destination is taken by
   another session while the dialog is open, with a test for it.
 

@@ -4,6 +4,8 @@ import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
 import Typography from '@mui/material/Typography'
+import { keyframes } from '@mui/material/styles'
+import type { ReactNode } from 'react'
 
 import type { LocationCell } from '../api/types'
 import { cellColors } from '../theme'
@@ -25,13 +27,24 @@ export const stateDisplay = {
   transfer: { label: 'Transfer', Icon: SwapHorizIcon },
 }
 
+// A short flash on a cell whose content has just changed.
+const flash = keyframes({ from: { backgroundColor: 'rgba(255, 255, 255, 0.9)' }, to: { backgroundColor: 'rgba(255, 255, 255, 0)' } })
+
+const ROUTE_COLOR = '#f9a825'
+
 interface Props {
   locations: LocationCell[]
   selectedCode: string | null
   onSelect: (code: string) => void
+  /** Cells of the shuttle route currently shown, if any. */
+  routeCodes?: string[]
+  /** Cells whose content changed in the latest refresh; they flash once. */
+  changedCodes?: string[]
+  /** The moving shuttle marker, drawn on top of the cells. */
+  children?: ReactNode
 }
 
-export default function WarehouseGrid({ locations, selectedCode, onSelect }: Props) {
+export default function WarehouseGrid({ locations, selectedCode, onSelect, routeCodes = [], changedCodes = [], children }: Props) {
   const byCode = new Map(locations.map((cell) => [cell.code, cell]))
   const axisLabel = { display: 'grid', placeItems: 'center', fontWeight: 700, color: 'text.secondary' }
 
@@ -41,8 +54,11 @@ export default function WarehouseGrid({ locations, selectedCode, onSelect }: Pro
       sx={{
         display: 'grid',
         gridTemplateColumns: 'auto repeat(5, minmax(0, 1fr))',
-        gap: { xs: 0.5, sm: 1 },
+        // The gap is a CSS variable because the shuttle marker needs it too.
+        '--cell-gap': { xs: '4px', sm: '8px' },
+        gap: 'var(--cell-gap)',
         maxWidth: 620,
+        position: 'relative',
       }}
     >
       <span />
@@ -63,6 +79,7 @@ export default function WarehouseGrid({ locations, selectedCode, onSelect }: Pro
           const colors = cellColors[state]
           const { label, Icon } = stateDisplay[state]
           const selected = cell.code === selectedCode
+          const onRoute = routeCodes.includes(cell.code)
           const description =
             state === 'occupied'
               ? `${cell.code}, occupied, pallet ${cell.pallet!.pallet_number}`
@@ -78,6 +95,7 @@ export default function WarehouseGrid({ locations, selectedCode, onSelect }: Pro
               aria-pressed={selected}
               data-testid={`location-${cell.code}`}
               data-state={state}
+              data-on-route={onRoute || undefined}
               sx={{
                 aspectRatio: '1',
                 display: 'flex',
@@ -89,6 +107,7 @@ export default function WarehouseGrid({ locations, selectedCode, onSelect }: Pro
                 border: `2px ${state === 'transfer' ? 'dashed' : 'solid'} ${colors.border}`,
                 outline: selected ? '3px solid #111' : 'none',
                 outlineOffset: 2,
+                boxShadow: onRoute ? `inset 0 0 0 4px ${ROUTE_COLOR}` : 'none',
                 overflow: 'hidden',
                 '&:focus-visible': { outline: '3px solid #111' },
               }}
@@ -108,10 +127,25 @@ export default function WarehouseGrid({ locations, selectedCode, onSelect }: Pro
                   {cell.pallet.pallet_number}
                 </Typography>
               )}
+              {changedCodes.includes(cell.code) && (
+                // The key changes with the pallet, so a new change replays the flash.
+                <Box
+                  key={cell.pallet?.id ?? 'free'}
+                  aria-hidden
+                  sx={{
+                    position: 'absolute',
+                    inset: 0,
+                    pointerEvents: 'none',
+                    animation: `${flash} 1.2s ease-out`,
+                    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                  }}
+                />
+              )}
             </ButtonBase>
           )
         }),
       ])}
+      {children}
     </Box>
   )
 }
