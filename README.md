@@ -26,8 +26,11 @@ supplied separately (submission form); none are stored in either repository.
   item name, quantity and destination; Unload from the selected location with a
   confirmation. After either, the map shows the shuttle's shortest route between
   A1 and the location, going around occupied locations, with a marker travelling
-  along it (display only; see DESIGN.md section 7).
-- **Shuttle** (all roles): identifier, status and battery from the database.
+  along it (see DESIGN.md section 7).
+- **Shuttle** (all roles): identifier, status and battery from the database,
+  and a log of every trip with the route it took. Each load or unload uses 5%
+  of the battery; under 10% the app asks for a charge, which a technician or
+  admin can do with one button (see DESIGN.md section 8).
 - **Dashboard** (auditor, admin): current occupied/free counts, a 7-day
   occupancy chart with the same values as a table, pallets in stock, recent activity.
 - **Users** (admin): create users, assign auditor/technician, reset passwords,
@@ -97,10 +100,10 @@ npm test
 reporter and a full JSON report, and exits non-zero if any test fails.
 
 **Recorded result** (30 Nov 2026, macOS, Node 22.23, Python 3.12.7, fresh SQLite
-database after `migrate` + `seed_demo`): **29 passed, 0 failed, 0 skipped** in
-about 59 seconds, and again on an immediate second run against the same
+database after `migrate` + `seed_demo`): **27 passed, 0 failed, 0 skipped** in
+about 65 seconds, and again on an immediate second run against the same
 database. Output is in [`recorded-test-results/`](recorded-test-results/).
-The API repository has 29 separate Django tests (`python manage.py test`), all passing.
+The API repository has 38 separate Django tests (`python manage.py test`), all passing.
 
 What the suite covers:
 
@@ -109,7 +112,8 @@ What the suite covers:
 | `tests/access.spec.ts` | Redirect to login, wrong password, logout; what each role sees; API returns 401/403 for the wrong role even when the UI is bypassed |
 | `tests/stock.spec.ts` | Load → inspect → unload through the UI, checked on screen and through the API; A1 cannot be a destination; duplicate pallet number; invalid quantity; occupied location and double unload (409) |
 | `tests/live-updates.spec.ts` | A second browser session sees a load and an unload within 5 seconds; the Load dialog warns if the destination is taken meanwhile |
-| `tests/route.spec.ts` | Route search: direct distance in an empty warehouse, goes around occupied locations, occupied target (unload), walled-in location falls back to the direct route; the map shows the route after a load and an unload and clears it |
+| `tests/route.spec.ts` | After a load and an unload the map shows exactly the route the API logged (text, marked cells, marker) and clears it. The shortest-path search itself is unit-tested in the API repository |
+| `tests/shuttle.spec.ts` | A load and an unload each use 5% battery and appear in the shuttle log with their route; a low battery shows the charge prompt, does not block stock operations, an auditor cannot charge (UI and API 403), a technician can |
 | `tests/dashboard-shuttle.spec.ts` | Dashboard counts match the API, 7 history rows that each add up to 24, today equals the live state, dashboard follows a change; shuttle page for all three roles |
 | `tests/users.spec.ts` | Admin creates a user, changes the role, resets the password, removes access (open session is cut off, new login refused); weak password and admin role are refused |
 
@@ -131,11 +135,16 @@ on the same database. See "Known limitations" for what it leaves behind.
   There is no login rate limiting.
 - **Admin accounts cannot be edited in the app** (to prevent lock-out); they are
   managed with `seed_demo` / `createsuperuser`.
-- **The shuttle route is a display aid.** It is computed in the browser from the
-  map at the moment of the load or unload, only for the user's own action, and
-  the API does not check that a location is reachable. If a free location is
-  walled in by occupied ones, the map shows the direct route and says so. The
-  Shuttle page still reads "Idle", because the stored status never changes.
+- **The shuttle model is simple and partly my own addition.** The brief says
+  battery simulation is not required; I added a fixed 5% per trip, a
+  low-battery prompt and a charge button. A low battery **does not block**
+  loading or unloading (the battery stops at 0%), so a required operation never
+  fails because of a rule I invented. Charging is instant. The stored status
+  stays "Idle", because every operation completes immediately.
+- **Reachability is not enforced.** If a free location is walled in by occupied
+  ones, the load is still accepted; the route shown and logged is the direct
+  one, marked as passing through occupied locations. The route animation is
+  shown only for the user's own action.
 - **No pagination or search** on the dashboard tables; fine for 24 locations.
 - **Hosted demo:** free tier, so the API sleeps when idle and the first request
   can take up to about a minute. Data on the hosted demo is shared by everyone

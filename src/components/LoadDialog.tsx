@@ -13,7 +13,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { ApiError, api } from '../api/client'
-import type { Pallet } from '../api/types'
+import type { PalletWithTrip } from '../api/types'
 
 const IDENTIFIER = /^[A-Za-z0-9._-]+$/
 const IDENTIFIER_HINT = "Letters, digits, '.', '_' or '-' only"
@@ -23,7 +23,7 @@ interface Props {
   freeCodes: string[]
   initialLocation: string | null
   onClose: () => void
-  onLoaded: (pallet: Pallet) => void
+  onLoaded: (pallet: PalletWithTrip) => void
   /** Called when the server reports a conflict, so the map can refresh. */
   onConflict: () => void
 }

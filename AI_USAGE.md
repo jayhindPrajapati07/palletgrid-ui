@@ -28,13 +28,13 @@ Checks that were actually run during development:
   `curl` on a fresh SQLite database for each role, including the failure cases
   (no token, wrong role, occupied location, duplicate pallet, A1 as
   destination, quantity 0, double unload).
-- **API tests:** `python manage.py test` – 29 tests, all passing.
+- **API tests:** `python manage.py test` – 38 tests, all passing.
 - **Idempotent seed:** `seed_demo` was run twice in a row on a fresh database
   and the output compared (accounts updated, no pallets added the second time).
 - **End-to-end:** the UI and API were started the way the brief describes
   (`migrate --noinput`, `seed_demo`, `runserver … --noreload`, `npm start` with
   `HOST`/`PORT`, credentials from `EVAL_*`) and `npm test` was run. The final
-  code passed 29/29 on a fresh database and again on an immediate second run
+  code passed 27/27 on a fresh database and again on an immediate second run
   against the same database, with exit code 0 and a JSON report.
 - **Visual check:** screenshots of the map, Load dialog, dashboard and users
   page at phone and desktop widths were captured and inspected.
@@ -63,6 +63,14 @@ Checks that were actually run during development:
   sample data most routes reported "no free route" because a full row of
   pallets walled off the lower half. The marker was fixed and the sample
   pallets were re-placed so every free location is reachable.
+- **Shuttle battery and log (added at my request).** I asked for 5% battery
+  use per trip, a charge prompt under 10%, and a log of trips with their
+  routes. To log the route, the path search was moved from the browser to the
+  API so there is a single implementation; its tests moved with it. The agent
+  made the low-battery warning a prompt rather than a block, so that load and
+  unload, which the brief requires, cannot fail because of an added rule. The
+  reset command was also fixed: it would have failed once log rows referred to
+  pallets.
 - **Load dialog race.** Added a message when the chosen destination is taken by
   another session while the dialog is open, with a test for it.
 

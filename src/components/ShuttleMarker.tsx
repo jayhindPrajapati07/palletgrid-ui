@@ -2,7 +2,10 @@ import Inventory2Icon from '@mui/icons-material/Inventory2'
 import Box from '@mui/material/Box'
 import { useEffect, useState } from 'react'
 
-import { cellPosition } from '../route'
+/** "C4" -> { column: 2, row: 3 } (zero-based). */
+function cellPosition(code: string): { column: number; row: number } {
+  return { column: 'ABCDE'.indexOf(code[0]), row: Number(code.slice(1)) - 1 }
+}
 
 /** Time the marker takes to cross one cell. */
 const STEP_MS = 260

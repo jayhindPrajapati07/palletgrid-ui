@@ -1,7 +1,16 @@
 // Thin wrapper around fetch: adds the auth token, parses JSON and turns every
 // failure into an ApiError with a message the UI can show directly.
 
-import type { Dashboard, LoadPalletInput, LocationCell, Pallet, Role, Shuttle, User } from './types'
+import type {
+  Dashboard,
+  LoadPalletInput,
+  LocationCell,
+  PalletWithTrip,
+  Role,
+  Shuttle,
+  ShuttleActivity,
+  User,
+} from './types'
 
 declare const __API_BASE_URL__: string
 export const API_BASE_URL = __API_BASE_URL__
@@ -79,9 +88,11 @@ export const api = {
   me: () => request<User>('GET', '/api/auth/me/'),
 
   locations: () => request<LocationCell[]>('GET', '/api/locations/'),
-  loadPallet: (input: LoadPalletInput) => request<Pallet>('POST', '/api/pallets/load/', input),
-  unloadPallet: (code: string) => request<Pallet>('POST', `/api/locations/${code}/unload/`),
+  loadPallet: (input: LoadPalletInput) => request<PalletWithTrip>('POST', '/api/pallets/load/', input),
+  unloadPallet: (code: string) => request<PalletWithTrip>('POST', `/api/locations/${code}/unload/`),
   shuttle: () => request<Shuttle>('GET', '/api/shuttle/'),
+  shuttleActivity: () => request<ShuttleActivity[]>('GET', '/api/shuttle/activity/'),
+  chargeShuttle: () => request<Shuttle>('POST', '/api/shuttle/charge/'),
   dashboard: () => request<Dashboard>('GET', '/api/dashboard/'),
 
   users: () => request<User[]>('GET', '/api/users/'),

@@ -16,25 +16,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { ApiError, api } from '../api/client'
-import type { LocationCell } from '../api/types'
+import type { LocationCell, ShuttleActivity } from '../api/types'
 import { can, useAuth } from '../auth/AuthContext'
 import LoadDialog from '../components/LoadDialog'
+import LowBatteryAlert from '../components/LowBatteryAlert'
 import ShuttleMarker from '../components/ShuttleMarker'
 import WarehouseGrid, { MapLegend } from '../components/WarehouseGrid'
 import { formatDateTime } from '../format'
-import { shortestRoute } from '../route'
 import { POLL_INTERVAL_MS } from '../theme'
 
 type Notice = { severity: 'success' | 'error'; text: string }
 
-/** One shuttle trip being shown on the map after the user's own load or unload. */
-interface Movement {
-  id: number
-  kind: 'load' | 'unload'
-  /** Cells in travel order: A1 -> location for a load, location -> A1 for an unload. */
-  path: string[]
-  throughOccupied: boolean
-}
 
 /** Codes of the cells whose pallet differs from the previous refresh. */
 function useChangedCodes(locations: LocationCell[] | undefined): string[] {
@@ -63,7 +55,7 @@ export default function MapPage() {
   const [loadOpen, setLoadOpen] = useState(false)
   const [confirmUnload, setConfirmUnload] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [movement, setMovement] = useState<Movement | null>(null)
+  const [movement, setMovement] = useState<ShuttleActivity | null>(null)
   const clearMovement = useCallback(() => setMovement(null), [])
 
   // Polling keeps the map in step with changes made in other sessions.
@@ -75,19 +67,18 @@ export default function MapPage() {
   const refreshMap = () => queryClient.invalidateQueries({ queryKey: ['locations'] })
   const changedCodes = useChangedCodes(locationsQuery.data)
 
-  // Show the shuttle's shortest route for a load or unload that has just been saved.
-  const showMovement = (kind: Movement['kind'], code: string) => {
-    const occupied = (locationsQuery.data ?? []).filter((cell) => cell.pallet).map((cell) => cell.code)
-    const route = shortestRoute(code, occupied)
-    const path = kind === 'load' ? route.path : [...route.path].reverse()
-    setMovement({ id: Date.now(), kind, path, throughOccupied: route.throughOccupied })
+  // After the user's own load or unload: animate the trip the API recorded
+  // (the route is computed and logged by the server) and refresh the battery.
+  const showTrip = (trip: ShuttleActivity | null) => {
+    setMovement(trip)
+    return queryClient.invalidateQueries({ queryKey: ['shuttle'] })
   }
 
   const unload = useMutation({
     mutationFn: api.unloadPallet,
     onSuccess: (pallet) => {
       setNotice({ severity: 'success', text: `Pallet ${pallet.pallet_number} unloaded from ${pallet.location}.` })
-      showMovement('unload', pallet.location)
+      showTrip(pallet.trip)
     },
     onError: (error) =>
       setNotice({ severity: 'error', text: error instanceof ApiError ? error.message : 'Unload failed.' }),
@@ -133,6 +124,8 @@ export default function MapPage() {
         )}
       </Stack>
 
+      <LowBatteryAlert />
+
       {locationsQuery.isError && (
         <Alert severity="warning">Live updates are failing; the map may be out of date.</Alert>
       )}
@@ -144,17 +137,16 @@ export default function MapPage() {
               locations={locations}
               selectedCode={selectedCode}
               onSelect={setSelectedCode}
-              routeCodes={movement?.path}
+              routeCodes={movement?.route}
               changedCodes={changedCodes}
             >
-              {movement && <ShuttleMarker key={movement.id} path={movement.path} onDone={clearMovement} />}
+              {movement && <ShuttleMarker key={movement.id} path={movement.route} onDone={clearMovement} />}
             </WarehouseGrid>
             <MapLegend />
             {movement && (
               <Typography variant="body2" role="status" data-testid="route-info">
-                <strong>{movement.kind === 'load' ? 'Load' : 'Unload'} route:</strong> {movement.path.join(' → ')} (
-                {movement.path.length - 1} {movement.path.length === 2 ? 'step' : 'steps'})
-                {movement.throughOccupied
+                <strong>{movement.kind_label} route:</strong> {movement.route.join(' → ')} ({movement.steps}{' '}
+                {movement.steps === 1 ? 'step' : 'steps'}){movement.through_occupied
                   ? '. No free route exists, so the direct route through occupied locations is shown.'
                   : ', the shortest route around occupied locations.'}
               </Typography>
@@ -182,7 +174,7 @@ export default function MapPage() {
             setLoadOpen(false)
             setSelectedCode(pallet.location)
             setNotice({ severity: 'success', text: `Pallet ${pallet.pallet_number} loaded to ${pallet.location}.` })
-            showMovement('load', pallet.location)
+            showTrip(pallet.trip)
             return refreshMap()
           }}
         />

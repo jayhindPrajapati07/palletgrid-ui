@@ -38,8 +38,32 @@ export interface Shuttle {
   status: string
   status_label: string
   battery_percent: number
+  /** True when the battery is under 10% and the shuttle should be charged. */
+  low_battery: boolean
   updated_at: string
 }
+
+/** One line of the shuttle log: a load trip, an unload trip or a charge. */
+export interface ShuttleActivity {
+  id: number
+  kind: 'load' | 'unload' | 'charge'
+  kind_label: string
+  at: string
+  by: string
+  /** Null for a charge. */
+  pallet_number: string | null
+  location: string | null
+  /** Cells in travel order; empty for a charge. */
+  route: string[]
+  steps: number
+  /** True when no free route existed and the direct route was used. */
+  through_occupied: boolean
+  battery_before: number
+  battery_after: number
+}
+
+/** Load and unload return the pallet together with the shuttle trip that carried it. */
+export type PalletWithTrip = Pallet & { trip: ShuttleActivity | null }
 
 export interface HistoryDay {
   date: string

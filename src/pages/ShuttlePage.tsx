@@ -1,14 +1,23 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import LinearProgress from '@mui/material/LinearProgress'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '../api/client'
+import type { ShuttleActivity } from '../api/types'
+import { can, useAuth } from '../auth/AuthContext'
+import LowBatteryAlert, { useChargeShuttle } from '../components/LowBatteryAlert'
 import { formatDateTime } from '../format'
 import { POLL_INTERVAL_MS } from '../theme'
 
@@ -20,9 +29,17 @@ const STATUS_COLOR: Record<string, 'success' | 'info' | 'warning' | 'error' | 'd
 }
 
 export default function ShuttlePage() {
+  const { user } = useAuth()
+  const charge = useChargeShuttle()
   const { data: shuttle, isPending, error } = useQuery({
     queryKey: ['shuttle'],
     queryFn: api.shuttle,
+    refetchInterval: POLL_INTERVAL_MS,
+  })
+  // The key starts with 'shuttle', so refreshing the shuttle also refreshes the log.
+  const activityQuery = useQuery({
+    queryKey: ['shuttle', 'activity'],
+    queryFn: api.shuttleActivity,
     refetchInterval: POLL_INTERVAL_MS,
   })
 
@@ -37,6 +54,7 @@ export default function ShuttlePage() {
       <Typography variant="h5" component="h2">
         Shuttle status
       </Typography>
+      <LowBatteryAlert />
       <Paper sx={{ p: 3, maxWidth: 480 }} data-testid="shuttle-card">
         <Stack spacing={2.5}>
           <div>
@@ -75,10 +93,69 @@ export default function ShuttlePage() {
             </Box>
           </div>
           <Typography variant="caption" color="text.secondary">
-            Stored value, last updated {formatDateTime(shuttle.updated_at)}. This page is read-only.
+            Each load or unload uses 5% of the battery. Last updated {formatDateTime(shuttle.updated_at)}.
           </Typography>
+          {can.operateStock(user!.role) && (
+            <Button
+              variant="outlined"
+              sx={{ alignSelf: 'start' }}
+              disabled={battery >= 100 || charge.isPending}
+              onClick={() => charge.mutate()}
+            >
+              Charge to 100%
+            </Button>
+          )}
         </Stack>
       </Paper>
+
+      <Paper sx={{ p: 2 }}>
+        <Typography variant="h6" component="h3" sx={{ mb: 1 }}>
+          Shuttle activity
+        </Typography>
+        <ActivityTable entries={activityQuery.data ?? []} />
+      </Paper>
     </Stack>
+  )
+}
+
+/** The shuttle log, newest first: every trip with the route it took, and every charge. */
+function ActivityTable({ entries }: { entries: ShuttleActivity[] }) {
+  if (entries.length === 0) {
+    return <Typography color="text.secondary">No shuttle activity yet. Loads, unloads and charges appear here.</Typography>
+  }
+  return (
+    <Box sx={{ overflowX: 'auto' }}>
+      <Table size="small" data-testid="shuttle-activity-table" sx={{ minWidth: 720 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Time</TableCell>
+            <TableCell>Action</TableCell>
+            <TableCell>Pallet</TableCell>
+            <TableCell>Route</TableCell>
+            <TableCell align="right">Steps</TableCell>
+            <TableCell>Battery</TableCell>
+            <TableCell>By</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {entries.map((entry) => (
+            <TableRow key={entry.id}>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDateTime(entry.at)}</TableCell>
+              <TableCell>{entry.kind_label}</TableCell>
+              <TableCell>{entry.pallet_number ?? '–'}</TableCell>
+              <TableCell>
+                {entry.route.length > 0 ? entry.route.join(' → ') : '–'}
+                {entry.through_occupied && ' (through occupied locations)'}
+              </TableCell>
+              <TableCell align="right">{entry.kind === 'charge' ? '–' : entry.steps}</TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                {entry.battery_before}% → {entry.battery_after}%
+              </TableCell>
+              <TableCell>{entry.by}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Box>
   )
 }
