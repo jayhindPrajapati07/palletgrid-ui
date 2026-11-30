@@ -29,8 +29,9 @@ supplied separately (submission form); none are stored in either repository.
   along it (see DESIGN.md section 7).
 - **Shuttle** (all roles): identifier, status and battery from the database,
   and a log of every trip with the route it took. Each load or unload uses 5%
-  of the battery; under 10% the app asks for a charge, which a technician or
-  admin can do with one button (see DESIGN.md section 8).
+  of the battery; under 10% the app asks for a charge, and at 0% load and
+  unload stop until a technician or admin charges it with one button
+  (see DESIGN.md section 8).
 - **Dashboard** (auditor, admin): current occupied/free counts, a 7-day
   occupancy chart with the same values as a table, pallets in stock, recent activity.
 - **Users** (admin): create users, assign auditor/technician, reset passwords,
@@ -100,20 +101,20 @@ npm test
 reporter and a full JSON report, and exits non-zero if any test fails.
 
 **Recorded result** (30 Nov 2026, macOS, Node 22.23, Python 3.12.7, fresh SQLite
-database after `migrate` + `seed_demo`): **27 passed, 0 failed, 0 skipped** in
-about 65 seconds, and again on an immediate second run against the same
+database after `migrate` + `seed_demo`): **28 passed, 0 failed, 0 skipped** in
+about 70 seconds, and again on an immediate second run against the same
 database. Output is in [`recorded-test-results/`](recorded-test-results/).
-The API repository has 38 separate Django tests (`python manage.py test`), all passing.
+The API repository has 39 separate Django tests (`python manage.py test`), all passing.
 
 What the suite covers:
 
 | File | Scenarios |
 | --- | --- |
 | `tests/access.spec.ts` | Redirect to login, wrong password, logout; what each role sees; API returns 401/403 for the wrong role even when the UI is bypassed |
-| `tests/stock.spec.ts` | Load → inspect → unload through the UI, checked on screen and through the API; A1 cannot be a destination; duplicate pallet number; invalid quantity; occupied location and double unload (409) |
+| `tests/stock.spec.ts` | Load → inspect → unload through the UI, checked on screen and through the API; A1 cannot be a destination; duplicate pallet number; invalid quantity; length and quantity limits (form and API); occupied location and double unload (409) |
 | `tests/live-updates.spec.ts` | A second browser session sees a load and an unload within 5 seconds; the Load dialog warns if the destination is taken meanwhile |
 | `tests/route.spec.ts` | After a load and an unload the map shows exactly the route the API logged (text, marked cells, marker) and clears it. The shortest-path search itself is unit-tested in the API repository |
-| `tests/shuttle.spec.ts` | A load and an unload each use 5% battery and appear in the shuttle log with their route; a low battery shows the charge prompt, does not block stock operations, an auditor cannot charge (UI and API 403), a technician can |
+| `tests/shuttle.spec.ts` | A load and an unload each use 5% battery and appear in the shuttle log with their route; under 10% the charge prompt appears and an auditor cannot charge (UI and API 403); at 0% load and unload are refused (409) with a clear message; the technician follows the link to the Shuttle page, charges, and loading works again |
 | `tests/dashboard-shuttle.spec.ts` | Dashboard counts match the API, 7 history rows that each add up to 24, today equals the live state, dashboard follows a change; shuttle page for all three roles |
 | `tests/users.spec.ts` | Admin creates a user, changes the role, resets the password, removes access (open session is cut off, new login refused); weak password and admin role are refused |
 
@@ -137,10 +138,13 @@ on the same database. See "Known limitations" for what it leaves behind.
   managed with `seed_demo` / `createsuperuser`.
 - **The shuttle model is simple and partly my own addition.** The brief says
   battery simulation is not required; I added a fixed 5% per trip, a
-  low-battery prompt and a charge button. A low battery **does not block**
-  loading or unloading (the battery stops at 0%), so a required operation never
-  fails because of a rule I invented. Charging is instant. The stored status
-  stays "Idle", because every operation completes immediately.
+  low-battery prompt under 10% and a charge button. **At 0% load and unload are
+  refused** (HTTP 409) until a technician or admin charges the shuttle. From a
+  full battery that is 20 trips. Anyone exercising the demo heavily, or an
+  automated check that loads many pallets, will meet this; the fix is one click
+  on "Charge shuttle" or `POST /api/shuttle/charge/`. The Playwright suite
+  charges before every test. Charging is instant, and the stored status stays
+  "Idle" because every operation completes immediately.
 - **Reachability is not enforced.** If a free location is walled in by occupied
   ones, the load is still accepted; the route shown and logged is the direct
   one, marked as passing through occupied locations. The route animation is

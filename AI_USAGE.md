@@ -28,13 +28,13 @@ Checks that were actually run during development:
   `curl` on a fresh SQLite database for each role, including the failure cases
   (no token, wrong role, occupied location, duplicate pallet, A1 as
   destination, quantity 0, double unload).
-- **API tests:** `python manage.py test` – 38 tests, all passing.
+- **API tests:** `python manage.py test` – 39 tests, all passing.
 - **Idempotent seed:** `seed_demo` was run twice in a row on a fresh database
   and the output compared (accounts updated, no pallets added the second time).
 - **End-to-end:** the UI and API were started the way the brief describes
   (`migrate --noinput`, `seed_demo`, `runserver … --noreload`, `npm start` with
   `HOST`/`PORT`, credentials from `EVAL_*`) and `npm test` was run. The final
-  code passed 27/27 on a fresh database and again on an immediate second run
+  code passed 28/28 on a fresh database and again on an immediate second run
   against the same database, with exit code 0 and a JSON report.
 - **Visual check:** screenshots of the map, Load dialog, dashboard and users
   page at phone and desktop widths were captured and inspected.
@@ -67,10 +67,18 @@ Checks that were actually run during development:
   use per trip, a charge prompt under 10%, and a log of trips with their
   routes. To log the route, the path search was moved from the browser to the
   API so there is a single implementation; its tests moved with it. The agent
-  made the low-battery warning a prompt rather than a block, so that load and
-  unload, which the brief requires, cannot fail because of an added rule. The
-  reset command was also fixed: it would have failed once log rows referred to
-  pallets.
+  first made the low-battery warning a prompt only, and pointed out that
+  blocking could make the brief's required operations fail. I decided that an
+  empty battery (0%) should stop load and unload until charged; that is what
+  is implemented, with the risk noted in the README. The Playwright fixture
+  was changed to charge before every test, otherwise the suite would run the
+  battery flat. The reset command was also fixed: it would have failed once
+  log rows referred to pallets.
+- **Input limits (added at my request).** Pallet number and barcode are limited
+  to 32 characters, item name to 120, quantity to 1,000,000, in the form and in
+  the API. The first test for this failed because the field already refuses a
+  33rd character, so the "too long" message could not appear; the test now
+  checks that the extra character is dropped.
 - **Load dialog race.** Added a message when the chosen destination is taken by
   another session while the dialog is open, with a test for it.
 

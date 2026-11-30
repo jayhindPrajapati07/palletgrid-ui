@@ -143,12 +143,13 @@ passwords, similarity to the username, not all digits).
 
 | Situation | Result |
 | --- | --- |
-| Missing field, quantity < 1 or not a whole number, quantity > 1,000,000, identifier with spaces or symbols other than `. _ -`, name longer than 120 characters | `400` with a message per field; shown under the field |
+| Missing field, quantity < 1 or not a whole number, quantity > 1,000,000, identifier with spaces or symbols other than `. _ -`, pallet number or barcode longer than 32 characters, name longer than 120 characters | `400` with a message per field; shown under the field |
 | Destination is A1 | `400`; A1 is also never offered in the dialog |
 | Unknown location | `400` on load, `404` on unload |
 | Destination already occupied | `409` "Location X is already occupied." |
 | Pallet number or barcode already in stock | `409` naming the duplicate |
 | Unload an empty location | `409` "Location X has no pallet to unload." |
+| Shuttle battery at 0% | `409` on load and unload, asking for a charge |
 | Two requests race for the same location | One succeeds; the other gets `409` (constraint backstop) |
 | Not logged in / session expired / access removed | `401`; the UI returns to the login page |
 | Wrong role | `403`; the UI shows "You do not have access to this page." |
@@ -231,18 +232,26 @@ says battery simulation is not required. I added a small model on top:
 | Rule | Value |
 | --- | --- |
 | Battery used by one load or unload trip | 5% (never below 0%) |
-| Low battery | under 10% |
+| Low battery (prompt to charge) | under 10% |
+| Empty battery (load and unload refused) | 0% |
 | Charge | sets the battery to 100%, instantly; technician or admin only |
 
 - **Atomic.** The pallet change, the battery change and the log line are
   written in the same transaction. A load that fails (validation or conflict)
   uses no battery and logs nothing.
-- **Low battery is a prompt, not a lock.** Under 10% the map and the Shuttle
-  page show a warning; operators get a "Charge shuttle" button and auditors are
-  told who can charge. Load and unload keep working. *Trade-off:* a real
-  shuttle at 0% could not move; blocking would be more realistic, but it would
-  make the brief's required operations fail because of my own rule, including
-  for anyone testing the demo who does not know about charging.
+- **Under 10%: a prompt.** The map and the Shuttle page show a warning with a
+  link to the Shuttle page; operators get a "Charge shuttle" button and
+  auditors are told who can charge. The shuttle still works.
+- **At 0%: a stop.** Load and unload are refused with `409` and the message
+  "The shuttle battery is empty. Charge the shuttle before loading or
+  unloading." The check runs first and locks the shuttle row, so two requests
+  cannot both spend the last of the battery. The last trip uses whatever is
+  left (2% → 0%), never going negative. *Trade-off:* this is more realistic
+  than letting an empty shuttle move, but it means the brief's required
+  operations can now fail because of a rule the brief did not ask for. A
+  reviewer or an automated check that makes more than 20 trips must charge
+  once. The sample shuttle therefore starts at 100%, and the error message
+  says exactly what to do.
 - **Activity log** (`ShuttleActivity`): one row per load trip, unload trip or
   charge, with time, user, pallet, route, steps and battery before/after. All
   roles can read it on the Shuttle page (`GET /api/shuttle/activity/`, newest
@@ -282,8 +291,7 @@ says battery simulation is not required. I added a small model on top:
 - Search, filtering and pagination on the dashboard tables; CSV export.
 - Push updates (WebSocket/SSE) instead of polling.
 - Showing the route animation for other sessions' operations; enforcing
-  reachability; blocking operations on an empty battery; battery use that
-  depends on route length; paging the shuttle log beyond the newest 30.
+  reachability; battery use that depends on route length; paging the shuttle log beyond the newest 30.
 - Deleting test-created users; an admin can only deactivate accounts.
 - Code splitting of the UI bundle.
 - UI unit tests; coverage is end-to-end (Playwright) plus API tests.

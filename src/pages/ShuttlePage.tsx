@@ -93,7 +93,7 @@ export default function ShuttlePage() {
             </Box>
           </div>
           <Typography variant="caption" color="text.secondary">
-            Each load or unload uses 5% of the battery. Last updated {formatDateTime(shuttle.updated_at)}.
+            Each load or unload uses 5% of the battery; at 0% the shuttle stops until it is charged. Last updated {formatDateTime(shuttle.updated_at)}.
           </Typography>
           {can.operateStock(user!.role) && (
             <Button

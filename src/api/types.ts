@@ -40,6 +40,8 @@ export interface Shuttle {
   battery_percent: number
   /** True when the battery is under 10% and the shuttle should be charged. */
   low_battery: boolean
+  /** True at 0%: load and unload are refused until the shuttle is charged. */
+  battery_empty: boolean
   updated_at: string
 }
 

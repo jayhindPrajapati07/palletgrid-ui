@@ -91,6 +91,30 @@ test('invalid input is caught in the form and by the API', async ({ page, api })
   expect((await api.cell(code)).pallet).toBeNull()
 })
 
+test('length and quantity limits are enforced in the form and by the API', async ({ page, api }) => {
+  const [code] = await api.freeLocations(1)
+  const tooLong = 'B'.repeat(33)
+
+  await signInAs(page, 'technician')
+  await page.getByRole('button', { name: 'Load', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  // The barcode field cannot hold more than 32 characters: the extra one is dropped.
+  await fillLoadDialog(page, { ...newPallet(), barcode: tooLong, quantity: 1_000_001 }, code)
+  await expect(dialog.getByLabel('Barcode')).toHaveValue('B'.repeat(32))
+  await expect(dialog.getByLabel('Pallet number')).toHaveAttribute('maxlength', '32')
+
+  // An over-large quantity is reported under its field and nothing is loaded.
+  await dialog.getByRole('button', { name: 'Load pallet' }).click()
+  await expect(dialog).toContainText('Quantity can be at most 1,000,000.')
+  expect((await api.cell(code)).pallet).toBeNull()
+
+  // The API applies the same limits when the form is bypassed.
+  const response = await api.load({ ...newPallet(), barcode: tooLong }, code)
+  expect(response.status()).toBe(400)
+  expect((await response.json()).barcode).toEqual(['Barcode can be at most 32 characters.'])
+  expect((await api.cell(code)).pallet).toBeNull()
+})
+
 test('an occupied location cannot be loaded or double-unloaded', async ({ api }) => {
   const [code] = await api.freeLocations(1)
   const first = newPallet()

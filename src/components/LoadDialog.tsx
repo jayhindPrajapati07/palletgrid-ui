@@ -28,6 +28,11 @@ interface Props {
   onConflict: () => void
 }
 
+// Input limits. The API enforces the same ones; these give instant feedback.
+const MAX_IDENTIFIER_LENGTH = 32 // pallet number and barcode
+const MAX_NAME_LENGTH = 120
+const MAX_QUANTITY = 1_000_000
+
 /** The Load form. Mounted only while open, so it always starts empty. */
 export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoaded, onConflict }: Props) {
   const fullScreen = useMediaQuery(useTheme().breakpoints.down('sm'))
@@ -68,13 +73,25 @@ export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoad
     const found: Record<string, string> = {}
     const pallet = form.pallet_number.trim()
     const barcode = form.barcode.trim()
+    const name = form.product_name.trim()
+    const quantity = form.quantity.trim()
+
     if (!pallet) found.pallet_number = 'Pallet number is required.'
     else if (!IDENTIFIER.test(pallet)) found.pallet_number = IDENTIFIER_HINT + '.'
+    else if (pallet.length > MAX_IDENTIFIER_LENGTH)
+      found.pallet_number = `Pallet number can be at most ${MAX_IDENTIFIER_LENGTH} characters.`
+
     if (!barcode) found.barcode = 'Barcode is required.'
     else if (!IDENTIFIER.test(barcode)) found.barcode = IDENTIFIER_HINT + '.'
-    if (!form.product_name.trim()) found.product_name = 'Item name is required.'
-    if (!/^\d+$/.test(form.quantity.trim()) || Number(form.quantity) < 1)
-      found.quantity = 'Quantity must be a whole number of at least 1.'
+    else if (barcode.length > MAX_IDENTIFIER_LENGTH)
+      found.barcode = `Barcode can be at most ${MAX_IDENTIFIER_LENGTH} characters.`
+
+    if (!name) found.product_name = 'Item name is required.'
+    else if (name.length > MAX_NAME_LENGTH) found.product_name = `Item name can be at most ${MAX_NAME_LENGTH} characters.`
+
+    if (!/^\d+$/.test(quantity) || Number(quantity) < 1) found.quantity = 'Quantity must be a whole number of at least 1.'
+    else if (Number(quantity) > MAX_QUANTITY) found.quantity = `Quantity can be at most ${MAX_QUANTITY.toLocaleString()}.`
+
     if (!form.location) found.location = 'Choose a destination.'
     else if (locationTaken) found.location = takenMessage
     return found
@@ -112,7 +129,8 @@ export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoad
               value={form.pallet_number}
               onChange={setField('pallet_number')}
               error={!!errors.pallet_number}
-              helperText={errors.pallet_number || IDENTIFIER_HINT}
+              helperText={errors.pallet_number || `${IDENTIFIER_HINT}; up to ${MAX_IDENTIFIER_LENGTH} characters`}
+              slotProps={{ htmlInput: { maxLength: MAX_IDENTIFIER_LENGTH } }}
               autoFocus
               required
             />
@@ -121,7 +139,8 @@ export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoad
               value={form.barcode}
               onChange={setField('barcode')}
               error={!!errors.barcode}
-              helperText={errors.barcode || IDENTIFIER_HINT}
+              helperText={errors.barcode || `${IDENTIFIER_HINT}; up to ${MAX_IDENTIFIER_LENGTH} characters`}
+              slotProps={{ htmlInput: { maxLength: MAX_IDENTIFIER_LENGTH } }}
               required
             />
             <TextField
@@ -129,7 +148,8 @@ export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoad
               value={form.product_name}
               onChange={setField('product_name')}
               error={!!errors.product_name}
-              helperText={errors.product_name}
+              helperText={errors.product_name || `Up to ${MAX_NAME_LENGTH} characters`}
+              slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
               required
             />
             <TextField
@@ -138,8 +158,8 @@ export default function LoadDialog({ freeCodes, initialLocation, onClose, onLoad
               value={form.quantity}
               onChange={setField('quantity')}
               error={!!errors.quantity}
-              helperText={errors.quantity}
-              slotProps={{ htmlInput: { min: 1, step: 1, inputMode: 'numeric' } }}
+              helperText={errors.quantity || `Whole number from 1 to ${MAX_QUANTITY.toLocaleString()}`}
+              slotProps={{ htmlInput: { min: 1, max: MAX_QUANTITY, step: 1, inputMode: 'numeric' } }}
               required
             />
             <TextField

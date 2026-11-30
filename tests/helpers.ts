@@ -88,6 +88,15 @@ export class Api {
     return this.call('technician', 'POST', '/api/pallets/load/', { ...pallet, location })
   }
 
+  async chargeShuttle() {
+    const response = await this.call('technician', 'POST', '/api/shuttle/charge/')
+    expect(response.status(), 'charge the shuttle').toBe(200)
+  }
+
+  async shuttle(): Promise<{ battery_percent: number; low_battery: boolean; battery_empty: boolean }> {
+    return (await this.call('auditor', 'GET', '/api/shuttle/')).json()
+  }
+
   /** Unload every pallet created by the suite. Called after each test. */
   async removeTestPallets() {
     for (const cell of await this.locations()) {
@@ -153,11 +162,20 @@ export async function fillLoadDialog(page: Page, pallet: PalletInput, location: 
   await dialog.getByLabel('Destination').selectOption(location)
 }
 
-/** `test` with an `api` helper that cleans up the suite's pallets after each test. */
+/**
+ * `test` with an `api` helper. Around every test (auto) it charges the shuttle
+ * first, because an empty battery stops load and unload, and afterwards it
+ * charges again and unloads the suite's pallets.
+ */
 export const test = base.extend<{ api: Api }>({
-  api: async ({ request }, use) => {
-    const api = new Api(request)
-    await use(api)
-    await api.removeTestPallets()
-  },
+  api: [
+    async ({ request }, use) => {
+      const api = new Api(request)
+      await api.chargeShuttle()
+      await use(api)
+      await api.chargeShuttle()
+      await api.removeTestPallets()
+    },
+    { auto: true },
+  ],
 })
