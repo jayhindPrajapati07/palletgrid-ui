@@ -8,8 +8,8 @@ technician). React + TypeScript UI, Django REST Framework API.
 | --- | --- |
 | UI repository (this one) | https://github.com/jayhindPrajapati07/palletgrid-ui |
 | API repository | https://github.com/jayhindPrajapati07/palletgrid-api ([setup README](https://github.com/jayhindPrajapati07/palletgrid-api#readme)) |
-| Hosted UI / login page | _HOSTED_UI_URL_ |
-| Hosted API | _HOSTED_API_URL_ |
+| Hosted UI / login page | https://palletgrid-ui.vercel.app/login |
+| Hosted API | https://palletgrid-api.onrender.com |
 | Design decisions | [DESIGN.md](DESIGN.md) |
 | AI usage | [AI_USAGE.md](AI_USAGE.md) |
 
